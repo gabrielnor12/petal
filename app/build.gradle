@@ -353,7 +353,8 @@ dependencies {
     implementation 'org.mozilla.components:feature-syncedtabs:161.0b3'
     implementation 'org.mozilla.components:service-sync-logins:161.0b3'
     implementation 'org.mozilla.components:lib-dataprotect:161.0b3'
-
+    implementation 'org.mozilla.components:support-rusthttp:161.0b3'
+    
     // Dagger Hilt Dependency Injection
     implementation 'com.google.dagger:hilt-android:2.60.1'
     ksp 'com.google.dagger:hilt-compiler:2.60.1'
