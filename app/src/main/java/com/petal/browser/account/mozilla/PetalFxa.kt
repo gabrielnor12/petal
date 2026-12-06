@@ -99,6 +99,16 @@ object PetalFxa {
         appContext = activity.applicationContext
         _lastSync.value = PetalFxaSettings.lastSync(appContext)
         if (manager == null) {
+            try {
+                mozilla.components.support.rusthttp.RustHttpConfig.setClient(
+                    lazy {
+                        mozilla.components.browser.engine.gecko.fetch.GeckoViewFetchClient(
+                            context = appContext,
+                            runtime = com.petal.browser.engine.gecko.PetalGeckoRuntime.getOrCreate(appContext)
+                        )
+                    }
+                )
+            } catch (_: Throwable) {}
             val history = PetalPlacesProvider.getHistoryStorage(appContext)
             val bookmarks = PetalPlacesProvider.getBookmarksStorage(appContext)
             GlobalSyncableStoreProvider.configureStore(SyncEngine.History to lazy { history })
@@ -168,8 +178,9 @@ object PetalFxa {
         }
         override fun onAuthenticationProblems() { _state.value = FxaUi.NeedsReauth }
         override fun onFlowError(error: AuthFlowError) {
+            android.util.Log.e("PetalFxa", "FxA auth flow error: $error")
             _state.value = FxaUi.SignedOut
-            _error.value = "Sign-in failed (${error.javaClass.simpleName})."
+            _error.value = "Sign-in failed (${error.javaClass.simpleName}: $error)."
         }
     }
 
