@@ -415,9 +415,11 @@ fun PetalRootApp(
                         Modifier
                     }
                 )
-                .graphicsLayer {
+             .then(
+                    if (junctionPredictiveEnabled && isBackActive) {
+                        Modifier   .graphicsLayer {
                     val p = progressAnim.value
-                    if (junctionPredictiveEnabled && p > 0.001f) {
+                    if (p > 0.001f) {
                         val input = PetalBackInput(
                             progress = p,
                             swipeEdge = backSwipeEdge,
@@ -449,17 +451,13 @@ fun PetalRootApp(
                             clip = false
                             shadowElevation = 0f
                         }
-                    } else {
-                        scaleX = 1f
-                        scaleY = 1f
-                        translationX = 0f
-                        translationY = 0f
-                        alpha = 1f
-                        clip = false
-                        shadowElevation = 0f
                     }
-                }
-                .background(MaterialTheme.colorScheme.background)
+                        }
+                    } else {
+                        Modifier
+                    }
+                )
+                .then(if (isHome) Modifier.background(MaterialTheme.colorScheme.background) else Modifier)
         ) {
             if (isHome) {
                 val isMiuix = com.petal.browser.ui.containment.isMiuixEnabled()
@@ -517,20 +515,8 @@ fun PetalRootApp(
                 val barTotalTopHeight = statusBarTopInset + barBaseHeight + (if (isCompact) 6.dp else 10.dp)
                 val barTotalBottomHeight = navBarBottomInset + barBaseHeight + (if (isCompact) 6.dp else 10.dp)
 
-                val isBarsCollapsed = BarCollapseState.isCollapsed
-
-                val effectiveTopPadding = if (isBottomAddressBar || isBarsCollapsed) {
-                    statusBarTopInset
-                } else {
-                    barTotalTopHeight
-                }
-
-                val effectiveBottomPadding = when {
-                    isBarsCollapsed -> navBarBottomInset
-                    isBottomAddressBar -> barTotalBottomHeight + (if (isBottomBarVisible && !effectiveFloating) 64.dp else 0.dp)
-                    isBottomBarVisible && !effectiveFloating -> 64.dp + navBarBottomInset
-                    else -> navBarBottomInset
-                }
+              val effectiveTopPadding = statusBarTopInset
+val effectiveBottomPadding = navBarBottomInset
 
                 ComposeEngineViewport(
                     tab = activeTab,
