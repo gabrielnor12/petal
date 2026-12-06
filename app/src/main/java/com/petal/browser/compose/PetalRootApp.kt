@@ -517,16 +517,19 @@ fun PetalRootApp(
                 val barTotalTopHeight = statusBarTopInset + barBaseHeight + (if (isCompact) 6.dp else 10.dp)
                 val barTotalBottomHeight = navBarBottomInset + barBaseHeight + (if (isCompact) 6.dp else 10.dp)
 
-                val effectiveTopPadding = if (isBottomAddressBar) {
+                val isBarsCollapsed = BarCollapseState.isCollapsed
+
+                val effectiveTopPadding = if (isBottomAddressBar || isBarsCollapsed) {
                     statusBarTopInset
                 } else {
                     barTotalTopHeight
                 }
 
-                val effectiveBottomPadding = if (isBottomAddressBar) {
-                    barTotalBottomHeight + (if (isBottomBarVisible) 64.dp else 0.dp)
-                } else {
-                    if (isBottomBarVisible) 64.dp + navBarBottomInset else navBarBottomInset
+                val effectiveBottomPadding = when {
+                    isBarsCollapsed -> navBarBottomInset
+                    isBottomAddressBar -> barTotalBottomHeight + (if (isBottomBarVisible && !effectiveFloating) 64.dp else 0.dp)
+                    isBottomBarVisible && !effectiveFloating -> 64.dp + navBarBottomInset
+                    else -> navBarBottomInset
                 }
 
                 ComposeEngineViewport(
