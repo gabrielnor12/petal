@@ -71,6 +71,8 @@ object PetalFxa {
     private var syncedTabs: SyncedTabsStorage? = null
     private var tabsStorage: RemoteTabsStorage? = null
     private var started = false
+    @Volatile
+    private var lastConsumedAuthCode: String? = null
     private lateinit var appContext: Context
 
     private val _state = MutableStateFlow<FxaUi>(FxaUi.SignedOut)
@@ -216,19 +218,30 @@ object PetalFxa {
     fun isRedirect(url: String) = url.startsWith(REDIRECT_URL)
 
     /** Handles the sign-in redirect seen by a browser tab. Returns true if the URL was consumed. */
-    fun finishFromRedirect(url: String): Boolean {
+      fun finishFromRedirect(url: String): Boolean {
         if (!isRedirect(url)) return false
         val uri = Uri.parse(url)
         val code = uri.getQueryParameter("code")
         val st = uri.getQueryParameter("state")
         val mgr = manager
-        if (code == null || st == null || mgr == null) return false
+        if (code.isNullOrBlank() || st.isNullOrBlank() || mgr == null) return false
+        if (code == lastConsumedAuthCode) return true
+        lastConsumedAuthCode = code
+        val authType = when (uri.getQueryParameter("action")?.lowercase()) {
+            "signup" -> AuthType.Signup
+            "pairing" -> AuthType.Pairing
+            else -> AuthType.Signin
+        }
         scope.launch {
-            try { mgr.finishAuthentication(FxaAuthData(AuthType.Signin, code, st)) }
-            catch (e: Throwable) { _state.value = FxaUi.SignedOut; _error.value = e.message }
+            try {
+                mgr.finishAuthentication(FxaAuthData(authType, code, st))
+            } catch (e: Throwable) {
+                _state.value = FxaUi.SignedOut
+                _error.value = e.message ?: "Firefox sign-in failed."
+            }
         }
         return true
-    }
+      }
 
     fun cancelSignIn() { if (_state.value == FxaUi.Connecting) _state.value = FxaUi.SignedOut }
 
