@@ -38,7 +38,7 @@ object GeckoGlassBackend {
         // Match official Mozilla GeckoView standard: default to BACKEND_SURFACE_VIEW
         // for optimal hardware composition and reliable web page rendering.
         // Switch to BACKEND_TEXTURE_VIEW only when Liquid Glass requires sampling the page.
-        val wantTexture = shouldSamplePage(context)
+        val wantTexture = true
         val hasTexture = findTextureView(geckoView) != null
         // Already correct: never rebuild the surface for nothing (every rebuild drops the frame).
         if (wantTexture == hasTexture) return
