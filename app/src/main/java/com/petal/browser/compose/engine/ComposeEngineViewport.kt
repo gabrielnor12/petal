@@ -296,7 +296,6 @@ fun ComposeEngineViewport(
         modifier = modifier
             .fillMaxSize()
             .nestedScroll(nestedScrollConnection)
-            .background(MaterialTheme.colorScheme.background)
     ) {
         AndroidView(
             factory = {
