@@ -208,11 +208,16 @@ fun ComposeEngineViewport(
     }
 
     // Inform GeckoView of dynamic toolbar height for smooth scrolling and proper viewport calculations
-    val totalToolbarHeightPx = with(density) { (topPadding + bottomPadding).roundToPx() }
-    LaunchedEffect(totalToolbarHeightPx, engineView) {
-        try { engineView.setDynamicToolbarMaxHeight(totalToolbarHeightPx) } catch (_: Throwable) {}
+    LaunchedEffect(engineView) {
+        try {
+            engineView.setDynamicToolbarMaxHeight(0)
+            engineView.setVerticalClipping(0)
+        } catch (_: Throwable) {}
         findGeckoView(engineView.asView())?.let { gv ->
-            try { gv.setDynamicToolbarMaxHeight(totalToolbarHeightPx) } catch (_: Throwable) {}
+            try {
+                gv.setDynamicToolbarMaxHeight(0)
+                gv.setVerticalClipping(0)
+            } catch (_: Throwable) {}
         }
     }
 
@@ -328,7 +333,10 @@ fun ComposeEngineViewport(
                 }
                 val topPx = with(density) { topPadding.roundToPx() }
                 val bottomPx = with(density) { bottomPadding.roundToPx() }
-                engineView.asView().setPadding(0, topPx, 0, bottomPx)
+                val view = engineView.asView()
+                if (view.paddingTop != topPx || view.paddingBottom != bottomPx) {
+                    view.setPadding(0, topPx, 0, bottomPx)
+                }
             },
             modifier = Modifier
                 .fillMaxSize()
@@ -494,9 +502,100 @@ private fun attachSessionDelegates(
         }
     }
 
-    // 6. Extensions
+    // 6. Navigation Delegate (intercepts Firefox Account OAuth redirect in Compose viewport)
+    val currentNav = session.navigationDelegate
+    if (currentNav is PetalComposeNavigationDelegateWrapper) {
+        currentNav.rebind(actSupplier)
+    } else {
+        session.navigationDelegate = PetalComposeNavigationDelegateWrapper(
+            engine = currentNav,
+            activitySupplier = actSupplier
+        )
+    }
+
+    // 7. Extensions
     PetalExtensionManager.attachSession(session)
     PetalExtensionManager.setActiveBrowserSession(null, session)
+}
+
+private class PetalComposeNavigationDelegateWrapper(
+    private val engine: GeckoSession.NavigationDelegate?,
+    @Volatile private var activitySupplier: () -> MainActivity?
+) : GeckoSession.NavigationDelegate {
+
+    fun rebind(newActivitySupplier: () -> MainActivity?) {
+        activitySupplier = newActivitySupplier
+    }
+
+    private fun handleFxaRedirectIfMatched(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        if (!com.petal.browser.account.mozilla.PetalFxa.finishFromRedirect(url)) return false
+        val act = activitySupplier()
+        act?.runOnUiThread {
+            if (!act.isFinishing && !act.isDestroyed) {
+                act.viewModel.loadUrl("about:home")
+                act.viewModel.openAccountSync()
+            }
+        }
+        return true
+    }
+
+    override fun onLoadRequest(
+        session: GeckoSession,
+        request: GeckoSession.NavigationDelegate.LoadRequest
+    ): GeckoResult<org.mozilla.geckoview.AllowOrDeny>? {
+        if (handleFxaRedirectIfMatched(request.uri)) {
+            return GeckoResult.fromValue(org.mozilla.geckoview.AllowOrDeny.DENY)
+        }
+        return try {
+            engine?.onLoadRequest(session, request)
+                ?: GeckoResult.fromValue(org.mozilla.geckoview.AllowOrDeny.ALLOW)
+        } catch (_: Throwable) {
+            GeckoResult.fromValue(org.mozilla.geckoview.AllowOrDeny.ALLOW)
+        }
+    }
+
+    override fun onLocationChange(
+        session: GeckoSession,
+        url: String?,
+        perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>,
+        hasUserGesture: Boolean
+    ) {
+        if (handleFxaRedirectIfMatched(url)) return
+        try {
+            engine?.onLocationChange(session, url, perms, hasUserGesture)
+        } catch (_: Throwable) {}
+    }
+
+    override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
+        try { engine?.onCanGoBack(session, canGoBack) } catch (_: Throwable) {}
+    }
+
+    override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
+        try { engine?.onCanGoForward(session, canGoForward) } catch (_: Throwable) {}
+    }
+
+    override fun onLoadError(
+        session: GeckoSession,
+        uri: String?,
+        error: org.mozilla.geckoview.WebRequestError
+    ): GeckoResult<String>? {
+        return try { engine?.onLoadError(session, uri, error) } catch (_: Throwable) { null }
+    }
+
+    override fun onSubframeLoadRequest(
+        session: GeckoSession,
+        request: GeckoSession.NavigationDelegate.LoadRequest
+    ): GeckoResult<org.mozilla.geckoview.AllowOrDeny>? {
+        return try { engine?.onSubframeLoadRequest(session, request) } catch (_: Throwable) { null }
+    }
+
+    override fun onNewSession(
+        session: GeckoSession,
+        uri: String
+    ): GeckoResult<GeckoSession>? {
+        return try { engine?.onNewSession(session, uri) } catch (_: Throwable) { null }
+    }
 }
 
 private fun findGeckoView(root: View?): GeckoView? {
