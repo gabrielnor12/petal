@@ -100,6 +100,14 @@ object PetalFxa {
         _lastSync.value = PetalFxaSettings.lastSync(appContext)
         if (manager == null) {
             try {
+                com.petal.browser.engine.gecko.PetalGeckoRuntime.getOrCreate(appContext)
+                mozilla.components.support.AppServicesInitializer.init(
+                    mozilla.components.support.AppServicesInitializer.Config(
+                        crashReporting = NoopCrashReporter
+                    )
+                )
+            } catch (_: Throwable) {}
+            try {
                 mozilla.components.support.rusthttp.RustHttpConfig.setClient(
                     lazy {
                         mozilla.components.browser.engine.gecko.fetch.GeckoViewFetchClient(
