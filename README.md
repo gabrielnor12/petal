@@ -292,6 +292,7 @@ Bug reports, ideas and pull requests are welcome, especially for browsing reliab
 - **[Hagezi](https://github.com/hagezi/dns-blocklists)** and **[uBlock Origin uAssets](https://github.com/uBlockOrigin/uAssets)** for the filter lists. Their licences are in `site/assets/licenses/`.
 - **[Shizuku](https://github.com/RikkaApps/Shizuku)** by RikkaApps for the optional privileged API.
 - **[Material 3 Expressive](https://m3.material.io/)** for the design language.
+- **@gabrielnor12** for fork maintenance and fixes on the `v4.8-fixed` branch (Firefox Account OAuth / NSS initialization and Material 3 scrolling rendering).
 
 ## <img src="docs/readme/shape-1.svg" height="26" align="top"> License
 
